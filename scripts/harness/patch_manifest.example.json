@@ -1,0 +1,29 @@
+{
+  "_comment": "Patch manifest for scripts\\harness\\cycle.ps1 -PatchedVhd / -PatchManifest. Paths are RELATIVE TO THE GUEST VOLUME ROOT (no drive letter). Two operation kinds: byte_patches (in-place bytes at a fixed offset, precondition-checked then read back) and file_replaces (whole-file swap, hash-verified). Every entry is independently verified; -ForcePatch only downgrades a precondition mismatch to a warning.",
+  "_target_vhd": "work\\harness\\disks\\cand01.vhdx",
+  "_created": "2026-12-07T19:20:00+08:00",
+  "byte_patches": [
+    {
+      "path": "Windows\\System32\\drivers\\vmbus.sys",
+      "offset": "0x0",
+      "orig_hex": "4D 5A 90 00",
+      "new_hex": "4D 5A 90 00",
+      "note": "example only: offset 0 of any PE is the MZ signature; orig==new is a no-op that proves wiring works"
+    },
+    {
+      "path": "Windows\\System32\\ntoskrnl.exe",
+      "offset": 4660,
+      "orig_hex": "0F 85 A1 00 00 00",
+      "new_hex": "90 90 90 90 90 90",
+      "note": "example shape: hex string with arbitrary spacing, or a plain decimal offset; orig_hex is a precondition, not a blind write"
+    }
+  ],
+  "file_replaces": [
+    {
+      "path": "Windows\\System32\\drivers\\vmbus.sys",
+      "src": "work\\candidates\\vmbus_patched.sys",
+      "sha256": "",
+      "note": "src is resolved against the project root when relative; sha256 optional but recommended - empty means 'trust the source file'"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+﻿{
+    "product":  "Win10Lite-HyperV-x64 install ISO (Stage A + Stage B + netvsc)",
+    "created":  "2026-12-07T22:25:15.4030697+08:00",
+    "iso":  {
+                "sha256":  "89DDC25B9D71B19908C06D6F465B745C4647BD693D9BC1AC3BF27DF1761591B0",
+                "filesystem":  "ISO9660+Joliet+UDF 2.60 + El Torito",
+                "boot":  "WinPE auto-install via winpeshl.ini",
+                "volume_label":  "WIN10LITE_HV",
+                "path":  "D:\\Programs\\DSHUReverse\\IsoMaker\\work\\out\\Win10Lite-HyperV-x64.iso",
+                "size":  2117167104
+            },
+    "inputs":  {
+                   "boot_wim":  {
+                                    "path":  "D:\\Programs\\DSHUReverse\\IsoMaker\\work\\finish\\boot_isomaker.wim",
+                                    "sha256":  "4B95475A35053BD444CFE0675ECEF1E4200F9221B334A186EC32E2F2D43B6C6F",
+                                    "size":  600363793,
+                                    "indexes":  "1=PE, 2=Setup (both injected)"
+                                },
+                   "install_wim":  {
+                                       "path":  "D:\\Programs\\DSHUReverse\\IsoMaker\\work\\install.wim",
+                                       "sha256":  "1B27BD974B85C16AFD2F0AC2917F1667F75B24214C3D5973D280F9E31B0ABE66",
+                                       "size":  1238648441,
+                                       "contents":  "Stage A (winhv/vmbkmcl/hvsocket) + Stage B (icsvc/vmictimeprovider + 5 vmic services + svchost groups + VMICTimeProvider) + netvsc driver"
+                                   }
+               },
+    "verification":  {
+                         "failed":  0,
+                         "file":  "verify_final2.json",
+                         "checks":  24,
+                         "passed":  24
+                     }
+}

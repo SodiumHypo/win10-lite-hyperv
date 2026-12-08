@@ -1,0 +1,152 @@
+{
+  "iso": "D:\\Programs\\DSHUReverse\\IsoMaker\\work\\out\\Win10Lite-HyperV-x64.iso",
+  "sha256": "89ddc25b9d71b19908c06d6f465b745c4647bd693d9bc1ac3bf27df1761591b0",
+  "size": 2117167104,
+  "pass": true,
+  "checks": [
+    {
+      "group": "image",
+      "name": "file_exists",
+      "ok": true,
+      "detail": "D:\\Programs\\DSHUReverse\\IsoMaker\\work\\out\\Win10Lite-HyperV-x64.iso (2117167104 bytes)"
+    },
+    {
+      "group": "image",
+      "name": "sha256",
+      "ok": true,
+      "detail": "89ddc25b9d71b19908c06d6f465b745c4647bd693d9bc1ac3bf27df1761591b0"
+    },
+    {
+      "group": "donor",
+      "name": "boot_entries_measured",
+      "ok": true,
+      "detail": "2 entries from cn_windows_10_business_editions_version_1909_x64_dvd_0ca83907.iso"
+    },
+    {
+      "group": "image",
+      "name": "filesystems",
+      "ok": true,
+      "detail": "ISO9660=yes Joliet=yes UDF=yes"
+    },
+    {
+      "group": "boot",
+      "name": "boot_record",
+      "ok": true,
+      "detail": "El Torito boot catalog present"
+    },
+    {
+      "group": "boot",
+      "name": "entry_count",
+      "ok": true,
+      "detail": "image=2 donor=2"
+    },
+    {
+      "group": "boot",
+      "name": "params_initial",
+      "ok": true,
+      "detail": "media=0 seg=0x0 cnt=8 ind=0x88 | donor media=0 seg=0x0 cnt=8 ind=0x88"
+    },
+    {
+      "group": "boot",
+      "name": "image_initial",
+      "ok": true,
+      "detail": "rba=2362 4096 bytes sha256=f425e135aac26b55e2bac655e62e2ce0b16255226c583d9ab43b2e93e8a6d932 | donor=f425e135aac26b55e2bac655e62e2ce0b16255226c583d9ab43b2e93e8a6d932"
+    },
+    {
+      "group": "boot",
+      "name": "params_section",
+      "ok": true,
+      "detail": "media=0 seg=0x0 cnt=1 ind=0x88 | donor media=0 seg=0x0 cnt=1 ind=0x88"
+    },
+    {
+      "group": "boot",
+      "name": "image_section",
+      "ok": true,
+      "detail": "rba=1642 1474560 bytes sha256=7e96ce0bcbb3c24301f122d30089ff508a7634b291a05003c77c2fcf5d93522f | donor=7e96ce0bcbb3c24301f122d30089ff508a7634b291a05003c77c2fcf5d93522f"
+    },
+    {
+      "group": "wim",
+      "name": "bytes_udf",
+      "ok": true,
+      "detail": "1238648441 bytes sha256=1b27bd974b85c16afd2f0ac2917f1667f75b24214c3d5973d280f9e31b0abe66 (snapshot 1238648441 bytes 1b27bd974b85c16afd2f0ac2917f1667f75b24214c3d5973d280f9e31b0abe66)"
+    },
+    {
+      "group": "wim",
+      "name": "bytes_iso9660",
+      "ok": true,
+      "detail": "1238648441 bytes sha256=1b27bd974b85c16afd2f0ac2917f1667f75b24214c3d5973d280f9e31b0abe66 (snapshot 1238648441 bytes 1b27bd974b85c16afd2f0ac2917f1667f75b24214c3d5973d280f9e31b0abe66)"
+    },
+    {
+      "group": "boot_wim",
+      "name": "bytes_udf",
+      "ok": true,
+      "detail": "600363793 bytes sha256=4b95475a35053bd444cfe0675ecef1e4200f9221b334a186ec32e2f2d43b6c6f (expected 600363793 bytes 4b95475a35053bd444cfe0675ecef1e4200f9221b334a186ec32e2f2d43b6c6f)"
+    },
+    {
+      "group": "boot_wim",
+      "name": "bytes_iso9660",
+      "ok": true,
+      "detail": "600363793 bytes sha256=4b95475a35053bd444cfe0675ecef1e4200f9221b334a186ec32e2f2d43b6c6f (expected 600363793 bytes 4b95475a35053bd444cfe0675ecef1e4200f9221b334a186ec32e2f2d43b6c6f)"
+    },
+    {
+      "group": "answer",
+      "name": "root_absent",
+      "ok": true,
+      "detail": "--no-answer: root answer file absent (found: none)"
+    },
+    {
+      "group": "files",
+      "name": "/bootmgr",
+      "ok": true,
+      "detail": "409654 bytes"
+    },
+    {
+      "group": "files",
+      "name": "/bootmgr.efi",
+      "ok": true,
+      "detail": "1509688 bytes"
+    },
+    {
+      "group": "files",
+      "name": "/setup.exe",
+      "ok": true,
+      "detail": "73904 bytes"
+    },
+    {
+      "group": "files",
+      "name": "/boot/bcd",
+      "ok": true,
+      "detail": "16384 bytes"
+    },
+    {
+      "group": "files",
+      "name": "/boot/boot.sdi",
+      "ok": true,
+      "detail": "3170304 bytes"
+    },
+    {
+      "group": "files",
+      "name": "/boot/etfsboot.com",
+      "ok": true,
+      "detail": "4096 bytes"
+    },
+    {
+      "group": "files",
+      "name": "/efi/microsoft/boot/efisys.bin",
+      "ok": true,
+      "detail": "1474560 bytes"
+    },
+    {
+      "group": "files",
+      "name": "/sources/boot.wim",
+      "ok": true,
+      "detail": "600363793 bytes"
+    },
+    {
+      "group": "files",
+      "name": "/sources/setup.exe",
+      "ok": true,
+      "detail": "275256 bytes"
+    }
+  ]
+}

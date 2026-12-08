@@ -1,0 +1,197 @@
+﻿<#
+.SYNOPSIS
+    run_cycle.ps1 - the one command you actually type. Runs as the current (non-admin) user,
+    generates a parameterised bootstrap script, elevates it through scripts\run_elevated.py
+    (ShellExecuteEx "runas", verified working on this host) and reports the verdict JSON.
+
+.DESCRIPTION
+    scripts\run_elevated.py accepts only <script.ps1> [timeout_minutes], so parameters are
+    passed by generating a bootstrap .ps1 under work\harness\_boot\ that calls
+    scripts\harness\cycle.ps1 with the full argument list. Nothing in scripts\ itself is
+    modified: the original pipeline scripts stay untouched.
+
+.EXAMPLE
+    # 1) baseline (fresh deploy of the current WIM)
+    powershell -NoProfile -File scripts\harness\run_cycle.ps1 `
+        -OutJson work\harness\baseline\verdict.json
+
+.EXAMPLE
+    # 2) candidate patch on an existing test disk (no redeploy)
+    powershell -NoProfile -File scripts\harness\run_cycle.ps1 `
+        -PatchedVhd work\harness\disks\Win10LiteCycle.vhdx `
+        -PatchManifest work\harness\manifests\cand01.json
+#>
+[CmdletBinding()]
+param(
+    [string]$WimPath = 'work\install.wim',
+    [int]$WimIndex = 1,
+    [string]$TestVhd,
+    [string]$VmName = 'Win10LiteCycle',
+    [string]$PatchedVhd,
+    [string]$PatchManifest,
+    [string]$OverlayFrom,
+    [switch]$OverlayAllowBootFiles,
+    [int]$BootTimeoutSec = 240,
+    [bool]$CaptureScreen = $true,
+    [string]$OutJson,
+    [switch]$NoBoot,
+    [switch]$Rebuild,
+    [switch]$ForcePatch,
+    [bool]$EnableBootlog = $true,
+    [bool]$ResetNtbtlog = $true,
+    [int]$PollSec = 10,
+    [int]$TimeoutMinutes = 60,
+    [switch]$Direct,
+    [switch]$DryRun
+)
+
+$ErrorActionPreference = 'Stop'
+$Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$HarnessDir = Join-Path $Root 'work\harness'
+$CyclePs1 = Join-Path $PSScriptRoot 'cycle.ps1'
+$Elevator = Join-Path $Root 'scripts\run_elevated.py'
+$PythonExe = if (Test-Path 'D:\Software\Python\python.exe') { 'D:\Software\Python\python.exe' } else { 'python' }
+
+function Resolve-Full([string]$p) {
+    if ([string]::IsNullOrWhiteSpace($p)) { return $null }
+    if (-not [IO.Path]::IsPathRooted($p)) { $p = Join-Path $Root $p }
+    return [IO.Path]::GetFullPath($p)
+}
+function Read-Json([string]$path) {
+    # cycle.ps1 writes UTF-8 without BOM; Get-Content -Raw would decode that as ANSI/GBK on
+    # PowerShell 5.1 and mangle every non-ASCII string. Decode explicitly.
+    return ([IO.File]::ReadAllText($path, (New-Object System.Text.UTF8Encoding($false)))) | ConvertFrom-Json
+}
+function Q([string]$p) { if ($null -eq $p) { '' } else { $p.Replace("'", "''") } }
+
+if (-not $TestVhd) { $TestVhd = "work\harness\disks\$VmName.vhdx" }
+$TestVhd = Resolve-Full $TestVhd
+$OutJson = Resolve-Full $OutJson
+if (-not $OutJson) {
+    $OutJson = Join-Path $HarnessDir ("runs\{0}\verdict.json" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
+}
+New-Item -ItemType Directory -Path (Split-Path -Parent $OutJson) -Force | Out-Null
+New-Item -ItemType Directory -Path (Join-Path $HarnessDir '_boot') -Force | Out-Null
+
+$p = @{
+    WimPath        = (Resolve-Full $WimPath)
+    WimIndex       = $WimIndex
+    TestVhd        = $TestVhd
+    VmName         = $VmName
+    BootTimeoutSec = $BootTimeoutSec
+    CaptureScreen  = [bool]$CaptureScreen
+    OutJson        = $OutJson
+    NoBoot         = [bool]$NoBoot
+    Rebuild        = [bool]$Rebuild
+    ForcePatch     = [bool]$ForcePatch
+    EnableBootlog  = [bool]$EnableBootlog
+    ResetNtbtlog   = [bool]$ResetNtbtlog
+    PollSec        = $PollSec
+}
+if ($PatchedVhd) { $p.PatchedVhd = (Resolve-Full $PatchedVhd) }
+if ($PatchManifest) { $p.PatchManifest = (Resolve-Full $PatchManifest) }
+if ($OverlayFrom) { $p.OverlayFrom = (Resolve-Full $OverlayFrom) }
+$p.OverlayAllowBootFiles = [bool]$OverlayAllowBootFiles
+
+$argsList = @(
+    "-WimPath '$((Q $p.WimPath))'"
+    "-WimIndex $($p.WimIndex)"
+    "-TestVhd '$((Q $p.TestVhd))'"
+    "-VmName '$((Q $p.VmName))'"
+    "-BootTimeoutSec $($p.BootTimeoutSec)"
+    "-CaptureScreen:`$$($p.CaptureScreen.ToString().ToLower())"
+    "-OutJson '$((Q $p.OutJson))'"
+    "-NoBoot:`$$($p.NoBoot.ToString().ToLower())"
+    "-Rebuild:`$$($p.Rebuild.ToString().ToLower())"
+    "-ForcePatch:`$$($p.ForcePatch.ToString().ToLower())"
+    "-EnableBootlog:`$$($p.EnableBootlog.ToString().ToLower())"
+    "-ResetNtbtlog:`$$($p.ResetNtbtlog.ToString().ToLower())"
+    "-PollSec $($p.PollSec)"
+)
+if ($p.PatchedVhd) { $argsList += "-PatchedVhd '$((Q $p.PatchedVhd))'" }
+if ($p.PatchManifest) { $argsList += "-PatchManifest '$((Q $p.PatchManifest))'" }
+if ($p.OverlayFrom) { $argsList += "-OverlayFrom '$((Q $p.OverlayFrom))'" }
+$argsList += "-OverlayAllowBootFiles:`$$($p.OverlayAllowBootFiles.ToString().ToLower())"
+
+$argLine = $argsList -join ' '
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+$bootPath = Join-Path $HarnessDir "_boot\boot_$stamp.ps1"
+$bootBody = @"
+# generated by run_cycle.ps1 at $(Get-Date -Format s) - do not edit, regenerate instead
+`$ErrorActionPreference = 'Continue'
+& '$((Q $CyclePs1))' $argLine
+exit `$LASTEXITCODE
+"@
+[IO.File]::WriteAllText($bootPath, $bootBody, (New-Object System.Text.UTF8Encoding($false)))
+
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators')
+Write-Host "run_cycle: root=$Root"
+Write-Host "run_cycle: out=$OutJson"
+Write-Host "run_cycle: bootstrap=$bootPath"
+Write-Host "run_cycle: elevated_launch=$(-not ($isAdmin -or $Direct))"
+
+if ($DryRun) {
+    Write-Host '--- bootstrap (dry run, nothing executed) ---'
+    Get-Content -LiteralPath $bootPath -Raw | Write-Host
+    exit 0
+}
+
+if ($isAdmin -or $Direct) {
+    & $CyclePs1 @p
+    $rc = $LASTEXITCODE
+    Write-Host "run_cycle: direct cycle exit=$rc"
+} else {
+    & $PythonExe $Elevator $bootPath $TimeoutMinutes
+    $rc = $LASTEXITCODE
+    Write-Host "run_cycle: elevator exit=$rc"
+}
+
+# The elevator is only a launcher: its WaitForSingleObject handle can fail (exit -1) while the
+# elevated child keeps working. The verdict file - not the exit code - is the source of truth,
+# so poll for it instead of trusting $rc.
+$lastRun = Join-Path $HarnessDir 'last_run.json'
+if (-not (Test-Path -LiteralPath $OutJson)) {
+    Write-Host "run_cycle: waiting for verdict (elevated child may still be working)..."
+    $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
+    while (-not (Test-Path -LiteralPath $OutJson) -and (Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds 5
+        if (Test-Path -LiteralPath $lastRun) {
+            try {
+                $l = Read-Json $lastRun
+                if ($l.out_json -eq $OutJson -and (@('done', 'error') -contains $l.status)) { break }
+            } catch { }
+        }
+    }
+}
+
+if (-not (Test-Path -LiteralPath $OutJson)) {
+    Write-Host "run_cycle: NO verdict.json at $OutJson"
+    if (Test-Path $lastRun) {
+        $last = Read-Json $lastRun
+        Write-Host "run_cycle: last_run status=$($last.status) log=$($last.log) error=$($last.error)"
+    }
+    exit 1
+}
+
+# a verdict file can appear before it is fully written; retry the parse briefly
+$v = $null
+foreach ($i in 1..10) {
+    try { $v = Read-Json $OutJson; if ($v) { break } } catch { Start-Sleep -Seconds 2 }
+}
+if (-not $v) {
+    Write-Host "run_cycle: verdict.json exists but does not parse: $OutJson"
+    exit 1
+}
+Write-Host ''
+Write-Host "=== verdict $($v.verdict.status) ==="
+Write-Host "cycle_id      : $($v.cycle_id)"
+Write-Host "reasons       : $($v.verdict.reason_codes -join ', ')"
+Write-Host "summary       : $($v.verdict.summary)"
+Write-Host "boot_ok       : $($v.boot_ok)  desktop_at=$($v.boot.seconds_to_desktop)s  first_desktop=$($v.boot.seconds_to_first_desktop)s  screen_class=$($v.boot.screen_class_last)"
+Write-Host "vmbus_children: $($v.vmbus_children)"
+Write-Host "kernel        : ntoskrnl=$($v.kernel_versions.ntoskrnl_exe.file_version) build=$($v.build_coherence.kernel_build)  vmbus=$($v.driver_versions.vmbus.file_version) build=$($v.build_coherence.vmbus_build)  coherent=$($v.build_coherence.matches)"
+if ($v.overlay) { Write-Host "overlay       : applied=$($v.overlay.applied) errors=$($v.overlay.errors) skipped=$($v.overlay.skipped)" }
+Write-Host "screen_png    : $($v.screen_png)"
+Write-Host "verdict_json  : $OutJson"
+Write-Host "cycle_log     : $($v.artifacts.cycle_log)"
+exit 0

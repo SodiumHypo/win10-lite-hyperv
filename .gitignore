@@ -1,0 +1,13 @@
+# binaries never belong in git (GitHub 100MB/file limit); rebuild via scripts/iso/rebuild.ps1
+*.wim
+*.esd
+*.iso
+*.vhdx
+*.avhdx
+*.hiv
+*.raw
+*.evtx
+images/
+work/
+__pycache__/
+*_out.txt
